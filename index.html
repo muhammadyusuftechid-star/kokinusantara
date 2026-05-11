@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Koki Nusantara - AI Culinary Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Supabase JS Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-gray-100 h-screen flex flex-col items-center justify-center p-4 relative">
+    <!-- Auth Container (Login/Register) -->
+    <div id="auth-container" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="w-20 h-20 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-utensils text-3xl text-orange-600"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800">Koki Nusantara</h2>
+                <p class="text-gray-500 text-sm">AI Culinary Assistant</p>
+            </div>
+            
+            <!-- Login Form -->
+            <div id="login-form">
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                    <input type="email" id="login-email" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500" placeholder="email@example.com">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Password</label>
+                    <input type="password" id="login-password" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500" placeholder="********">
+                </div>
+                <button onclick="auth.login()" class="w-full bg-orange-600 text-white py-2 rounded-lg font-bold hover:bg-orange-700 transition mb-3">
+                    Login
+                </button>
+                <p class="text-center text-sm text-gray-600">
+                    Belum punya akun? 
+                    <button onclick="auth.showRegister()" class="text-orange-600 font-bold">Daftar</button>
+                </p>
+            </div>
+            
+            <!-- Register Form (Hidden initially) -->
+            <div id="register-form" class="hidden">
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Nama</label>
+                    <input type="text" id="register-name" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500" placeholder="Nama Anda">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                    <input type="email" id="register-email" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500" placeholder="email@example.com">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Password</label>
+                    <input type="password" id="register-password" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500" placeholder="Minimal 6 karakter">
+                </div>
+                <button onclick="auth.register()" class="w-full bg-orange-600 text-white py-2 rounded-lg font-bold hover:bg-orange-700 transition mb-3">
+                    Daftar
+                </button>
+                <p class="text-center text-sm text-gray-600">
+                    Sudah punya akun? 
+                    <button onclick="auth.showLogin()" class="text-orange-600 font-bold">Login</button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-app" class="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden flex flex-col h-[90vh] relative hidden">
+        
+        <!-- Header -->
+        <div class="bg-orange-600 text-white p-4 flex items-center justify-between shadow-md z-20">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-orange-600 text-xl shadow-inner">
+                    <i class="fa-solid fa-utensils"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">Chef AI</h1>
+                    <p class="text-xs text-orange-200">AI Koki Nusantara</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="timer.openModal()" class="text-orange-200 hover:text-white transition-colors" title="Timer Memasak">
+                    <i class="fa-solid fa-clock"></i>
+                </button>
+                <a href="koleksi.html" class="text-orange-200 hover:text-white transition-colors" title="Koleksi Resep">
+                    <i class="fa-solid fa-bookmark"></i>
+                </a>
+                <button onclick="chat.clearChat()" class="text-orange-200 hover:text-white transition-colors" title="Obrolan Baru">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+                <button onclick="auth.logout()" class="text-orange-200 hover:text-white transition-colors" title="Logout">
+                    <i class="fa-solid fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Floating Active Timer -->
+        <div id="active-timer-widget" class="hidden absolute top-20 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-4 py-2 rounded-full shadow-lg z-30 flex items-center gap-3 border-2 border-orange-500">
+            <i class="fa-solid fa-stopwatch animate-pulse text-orange-400"></i>
+            <span id="timer-display" class="font-mono font-bold text-lg">00:00</span>
+            <button onclick="timer.stop()" class="text-gray-400 hover:text-red-400 ml-2">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Chat Area -->
+        <div id="chat-box" class="flex-1 p-4 overflow-y-auto bg-slate-50 flex flex-col gap-4 pb-10">
+            <!-- Welcome Message -->
+            <div class="flex gap-3 max-w-[90%]">
+                <div class="w-8 h-8 rounded-full bg-orange-100 flex-shrink-0 flex items-center justify-center text-orange-600 border border-orange-200 mt-1">
+                    <i class="fa-solid fa-robot text-sm"></i>
+                </div>
+                <div class="bg-white border border-gray-200 p-3 rounded-2xl rounded-tl-none shadow-sm text-gray-700 markdown-body">
+                    Halo! Saya <strong>Chef AI</strong>. Ada yang bisa saya bantu? 
+                    <br><br>💡 <i>Tips: Kamu bisa ketik pertanyaan, tekan ikon Mic untuk bicara, atau upload foto isi kulkasmu!</i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-3 bg-white border-t border-gray-200 flex flex-col gap-2 z-20">
+            <!-- Quick Prompts -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="chat.usePrompt('Beri ide sarapan praktis')" class="bg-orange-50 text-orange-600 border border-orange-200 px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap hover:bg-orange-100">🍳 Sarapan</button>
+                <button onclick="chat.usePrompt('Apa resep sambal bawang yang awet?')" class="bg-orange-50 text-orange-600 border border-orange-200 px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap hover:bg-orange-100">🌶️ Sambal Bawang</button>
+                <button onclick="chat.usePrompt('Berapa lama merebus telur setengah matang?')" class="bg-orange-50 text-orange-600 border border-orange-200 px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap hover:bg-orange-100">🥚 Rebus Telur</button>
+            </div>
+
+            <!-- Image Preview -->
+            <div id="image-preview-container" class="hidden relative self-start mb-1">
+                <img id="image-preview" class="h-14 w-14 object-cover rounded-xl border border-orange-300 shadow-sm">
+                <button onclick="chat.removeImage()" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="chat-form" class="flex gap-2 relative items-center">
+                <button type="button" onclick="document.getElementById('file-input').click()" class="text-gray-400 hover:text-orange-600 p-2">
+                    <i class="fa-solid fa-camera text-lg"></i>
+                </button>
+                <input type="file" id="file-input" class="hidden" accept="image/*">
+                
+                <button type="button" id="mic-btn" onclick="speech.toggleMic()" class="text-gray-400 hover:text-red-500 p-2 transition-colors">
+                    <i class="fa-solid fa-microphone text-lg"></i>
+                </button>
+
+                <input type="text" id="user-input" class="w-full bg-gray-100 border-none px-4 py-2.5 rounded-full focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm" placeholder="Ketik atau bicara..." autocomplete="off">
+                
+                <button type="submit" class="bg-orange-600 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-orange-700 shadow-md flex-shrink-0">
+                    <i class="fa-solid fa-paper-plane text-sm"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Bookmarks -->
+    <div id="bookmarks-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg h-[70vh] flex flex-col shadow-2xl">
+            <div class="p-4 border-b flex justify-between items-center bg-orange-50 rounded-t-2xl">
+                <h2 class="font-bold text-orange-800"><i class="fa-solid fa-bookmark mr-2"></i> Koleksi Resep Saya</h2>
+                <button onclick="bookmarks.closeModal()" class="text-gray-500 hover:text-red-500">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div id="bookmarks-list" class="p-4 flex-1 overflow-y-auto flex flex-col gap-3 bg-gray-50">
+                <!-- Bookmarks akan di-load disini -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Timer -->
+    <div id="timer-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl p-6 w-80 shadow-2xl text-center">
+            <h2 class="font-bold text-gray-800 mb-4"><i class="fa-solid fa-stopwatch text-orange-500 mr-2"></i> Set Timer Memasak</h2>
+            <div class="flex justify-center items-center gap-2 mb-6">
+                <input type="number" id="timer-minutes" class="w-20 text-center text-3xl font-bold border-b-2 border-orange-500 focus:outline-none" value="15" min="1" max="120">
+                <span class="text-gray-500 font-medium">Menit</span>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="timer.closeModal()" class="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg font-medium hover:bg-gray-300">Batal</button>
+                <button onclick="timer.start()" class="flex-1 bg-orange-600 text-white py-2 rounded-lg font-medium hover:bg-orange-700 shadow-md">Mulai</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ ALL SCRIPTS IN ONE PLACE ============ -->
+    <!-- Config -->
+    <script src="js/config.js"></script>
+    <script>
+        console.log('✅ Config loaded');
+    </script>
+
+    <!-- Supabase Client -->
+<script>
+    const SUPABASE_URL = 'https://wureeujjtvlyqgkvuqkc.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1cmVldWpqdHZseXFna3Z1cWtjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1MDE2MzAsImV4cCI6MjA5NDA3NzYzMH0.9YdsLwfghf5ps7yyRREKqj6rF5v3SxfjCOtPAQQSRg4';
+    
+    // Buat supabase client - langsung assign ke window
+    console.log('Supabase URL:', SUPABASE_URL);
+    
+    window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    var supabase = window.supabaseClient;
+    
+    console.log('✅ Supabase client ready');
+    console.log('✅ Auth available:', !!(supabase && supabase.auth));
+</script>
+
+    <!-- Load semua JS files -->
+    <script src="js/auth.js"></script>
+    <script src="js/chat.js"></script>
+    <script src="js/timer.js"></script>
+    <script src="js/bookmarks.js"></script>
+    <script src="js/speech.js"></script>
+    
+    <!-- App Initializer -->
+    <script>
+        // App initialization
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('🚀 App starting...');
+            
+            // Inisialisasi speech
+            if (typeof speech !== 'undefined' && speech.init) {
+                speech.init();
+            }
+            
+            // Cek session login
+            if (typeof auth !== 'undefined' && auth.checkSession) {
+                await auth.checkSession();
+            } else if (typeof auth !== 'undefined') {
+                // Fallback - cek session manual
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (session) {
+                        document.getElementById('auth-container').classList.add('hidden');
+                        document.getElementById('main-app').classList.remove('hidden');
+                        if (typeof bookmarks !== 'undefined' && bookmarks.loadBookmarks) {
+                            await bookmarks.loadBookmarks();
+                        }
+                    }
+                } catch (err) {
+                    console.error('Session check error:', err);
+                }
+            }
+            
+            console.log('✅ App ready!');
+        });
+        
+        // Event listeners
+        document.getElementById('chat-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('user-input');
+            if (input.value.trim()) {
+                chat.sendMessage(input.value.trim());
+                input.value = '';
+            }
+        });
+        
+        document.getElementById('file-input')?.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                chat.currentImageBase64 = event.target.result.split(',')[1];
+                chat.currentImageMimeType = file.type;
+                document.getElementById('image-preview').src = event.target.result;
+                document.getElementById('image-preview-container').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        });
+    </script>
+</body>
+</html>

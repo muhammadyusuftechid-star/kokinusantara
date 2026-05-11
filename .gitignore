@@ -1,0 +1,15 @@
+
+js/config.js
+js/supabase-client.js
+
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+.vscode/
+.idea/
+
+# Backup
+*.bak
+*.swp
